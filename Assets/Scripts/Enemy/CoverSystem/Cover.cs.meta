@@ -1,0 +1,12 @@
+fileFormatVersion: 2
+guid: 956bb42c75a8217468fc1283c853ff64
+MonoImporter:
+  externalObjects: {}
+  serializedVersion: 2
+  defaultReferences:
+  - coverPointPrefab: {fileID: 6173261921465566589, guid: 0d6b7fe2b1e0b4d42aefe350e46d48d5, type: 3}
+  executionOrder: 0
+  icon: {instanceID: 0}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
