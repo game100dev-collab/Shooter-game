@@ -150,11 +150,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8ef643c9667bbed40a8ca2e90100e6af, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  cd: {fileID: 8099524025957245476}
-  rb: {fileID: 6610194645184014867}
-  trailRenderer: {fileID: -374289881176698655}
-  meshRenderer: {fileID: 5569475239811409097}
-  bulletImbactFX: {fileID: 2944396702758532163, guid: e190bf97c041e58448af6b043116cba0, type: 3}
+  bulletImpactFX: {fileID: 2944396702758532163, guid: e190bf97c041e58448af6b043116cba0, type: 3}
 --- !u!96 &-374289881176698655
 TrailRenderer:
   serializedVersion: 3

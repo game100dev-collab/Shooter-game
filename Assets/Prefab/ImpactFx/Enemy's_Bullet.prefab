@@ -16,7 +16,7 @@ GameObject:
   - component: {fileID: -374289881176698655}
   - component: {fileID: 4111319832829737339}
   m_Layer: 12
-  m_Name: Enemy_Bullet
+  m_Name: Enemy's_Bullet
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -266,4 +266,4 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f2ced1ae466dc6740a1daecc8647c295, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  bulletImbactFX: {fileID: 2944396702758532163, guid: e190bf97c041e58448af6b043116cba0, type: 3}
+  bulletImpactFX: {fileID: 2944396702758532163, guid: e190bf97c041e58448af6b043116cba0, type: 3}

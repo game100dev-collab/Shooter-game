@@ -2,24 +2,22 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Animations.Rigging;
 
-
-public enum Enemy_MeleeWeaponType { OneHand, Throw, Unarmed }
-public enum Enemy_RangeWeaponType { Pistol, Rivolver, Shotgun, AutoRifle, Rifle }
+public enum Enemy_MeleeWeaponType { OneHand, Throw, Unarmed}
+public enum Enemy_RangeWeaponType { Pistol, Revolver, Shotgun, AutoRifle , Rifle}
 
 public class Enemy_Visuals : MonoBehaviour
 {
+    
     public GameObject currentWeaponModel { get; private set; }
-
+    public GameObject grenadeModel;
 
     [Header("Corruption visuals")]
     [SerializeField] private GameObject[] corruptionCrystals;
     [SerializeField] private int corruptionAmount;
 
-
     [Header("Color")]
-    [SerializeField] private Texture[] colorTexture;
+    [SerializeField] private Texture[] colorTextures;
     [SerializeField] private SkinnedMeshRenderer skinnedMeshRenderer;
-
 
     [Header("Rig references")]
     [SerializeField] private Transform leftHandIK;
@@ -27,7 +25,26 @@ public class Enemy_Visuals : MonoBehaviour
     [SerializeField] private TwoBoneIKConstraint leftHandIKConstraint;
     [SerializeField] private MultiAimConstraint weaponAimConstraint;
 
+    private float leftHandTargetWeight;
+    private float weaponAimTargetWeight;
+    private float rigChangeRate;
 
+    private void Update()
+    {
+        leftHandIKConstraint.weight = AdjustIKWeight(leftHandIKConstraint.weight, leftHandTargetWeight);
+        weaponAimConstraint.weight = AdjustIKWeight(weaponAimConstraint.weight, weaponAimTargetWeight);
+    }
+
+    public void EnableGrenadeModel(bool active) => grenadeModel?.SetActive(active);
+    public void EnableWeaponModel(bool active)
+    {
+        currentWeaponModel?.gameObject.SetActive(active);
+    }
+
+    public void EnableSeconoderyWeaponModel(bool active)
+    {
+        FindSeconderyWeaponModel()?.SetActive(active);
+    }
 
     public void EnableWeaponTrail(bool enable)
     {
@@ -35,56 +52,63 @@ public class Enemy_Visuals : MonoBehaviour
         currentWeaponScript.EnableTrailEffect(enable);
     }
 
-
-
+    
     public void SetupLook()
     {
         SetupRandomColor();
         SetupRandomWeapon();
-        SetupRandomCorruption();
+        SetupRandomCorrution();
     }
 
-
-    private void SetupRandomCorruption()
+    private void SetupRandomCorrution()
     {
-        List<int> avalibleIndex = new List<int>();
+        List<int> avalibleIndexs = new List<int>();
         corruptionCrystals = CollectCorruptionCrystals();
 
         for (int i = 0; i < corruptionCrystals.Length; i++)
         {
-            avalibleIndex.Add(i);
+            avalibleIndexs.Add(i);
             corruptionCrystals[i].SetActive(false);
         }
 
         for (int i = 0; i < corruptionAmount; i++)
         {
-            if(avalibleIndex.Count == 0)
+            if (avalibleIndexs.Count == 0)
                 break;
 
-            int randomIndex = Random.Range(0, avalibleIndex.Count);
-            int objectIndex = avalibleIndex[randomIndex];
+            int randomIndex = Random.Range(0,avalibleIndexs.Count);
+            int objectIndex = avalibleIndexs[randomIndex];
 
             corruptionCrystals[objectIndex].SetActive(true);
-            avalibleIndex.RemoveAt(randomIndex);
+            avalibleIndexs.RemoveAt(randomIndex);
         }
     }
-    
-
     private void SetupRandomWeapon()
     {
         bool thisEnemyIsMelee = GetComponent<Enemy_Melee>() != null;
         bool thisEnemyIsRange = GetComponent<Enemy_Range>() != null;
 
-        if (thisEnemyIsMelee)
-            currentWeaponModel = FindMeleeWeaponModel();
-
         if (thisEnemyIsRange)
             currentWeaponModel = FindRangeWeaponModel();
+
+        if (thisEnemyIsMelee)
+            currentWeaponModel = FindMeleeWeaponModel();
 
         currentWeaponModel.SetActive(true);
 
         OverrideAnimatorControllerIfCan();
     }
+    private void SetupRandomColor()
+    {
+        int randomIndex = Random.Range(0, colorTextures.Length);
+
+        Material newMat = new Material(skinnedMeshRenderer.material);
+
+        newMat.mainTexture = colorTextures[randomIndex];
+
+        skinnedMeshRenderer.material = newMat;
+    }
+
 
     private GameObject FindRangeWeaponModel()
     {
@@ -95,11 +119,10 @@ public class Enemy_Visuals : MonoBehaviour
         {
             if (weaponModel.weaponType == weaponType)
             {
-                SwitchAnimationLayer((int)weaponModel.weaponHoldType);
+                SwitchAnimationLayer(((int)weaponModel.weaponHoldType));
                 SetupLeftHandIK(weaponModel.leftHandTarget, weaponModel.leftElbowTarget);
                 return weaponModel.gameObject;
             }
-                
         }
 
         Debug.LogWarning("No range weapon model found");
@@ -109,42 +132,18 @@ public class Enemy_Visuals : MonoBehaviour
     private GameObject FindMeleeWeaponModel()
     {
         EnemyWeapon_Model[] weaponModels = GetComponentsInChildren<EnemyWeapon_Model>(true);
-
-
         Enemy_MeleeWeaponType weaponType = GetComponent<Enemy_Melee>().weaponType;
-        List<EnemyWeapon_Model> filteredWeaponModel = new List<EnemyWeapon_Model>();
-
+        List<EnemyWeapon_Model> filteredWeaponModels = new List<EnemyWeapon_Model>();
 
         foreach (var weaponModel in weaponModels)
         {
             if (weaponModel.weaponType == weaponType)
-                filteredWeaponModel.Add(weaponModel);
+                filteredWeaponModels.Add(weaponModel);
         }
 
 
-        int randomIndex = Random.Range(0, filteredWeaponModel.Count);
-        return filteredWeaponModel[randomIndex].gameObject;
-    }
-
-    private void OverrideAnimatorControllerIfCan()
-    {
-        AnimatorOverrideController overrideController = currentWeaponModel.GetComponent<EnemyWeapon_Model>()?.overrideController;
-
-        if (overrideController != null)
-        {
-            GetComponentInChildren<Animator>().runtimeAnimatorController = overrideController;
-        }
-    }
-
-    private void SetupRandomColor()
-    {
-        int randomIndex = Random.Range(0, colorTexture.Length);
-
-        Material newMat = new Material(skinnedMeshRenderer.material);
-
-        newMat.mainTexture = colorTexture[randomIndex];
-
-        skinnedMeshRenderer.material = newMat;
+        int randomIndex = Random.Range(0, filteredWeaponModels.Count);
+        return filteredWeaponModels[randomIndex].gameObject;
     }
 
     private GameObject[] CollectCorruptionCrystals()
@@ -160,6 +159,32 @@ public class Enemy_Visuals : MonoBehaviour
         return corruptionCrystals;
     }
 
+    private GameObject FindSeconderyWeaponModel()
+    {
+        Enemy_SeconoderyRangeWeaponModel[] weaponModels = GetComponentsInChildren<Enemy_SeconoderyRangeWeaponModel>(true);
+        Enemy_RangeWeaponType weaponType = GetComponentInParent<Enemy_Range>().weaponType;
+
+        foreach (var weaponModel in weaponModels)
+        {
+            if (weaponModel.weaponType == weaponType)
+                return weaponModel.gameObject;
+        }
+
+        return null;
+    }
+
+    private void OverrideAnimatorControllerIfCan()
+    {
+        AnimatorOverrideController overrideController =
+                    currentWeaponModel.GetComponent<EnemyWeapon_Model>()?.overrideController;
+
+        if (overrideController != null)
+        {
+            GetComponentInChildren<Animator>().runtimeAnimatorController = overrideController;
+        }
+    }
+
+
     private void SwitchAnimationLayer(int layerIndex)
     {
         Animator anim = GetComponentInChildren<Animator>();
@@ -172,10 +197,17 @@ public class Enemy_Visuals : MonoBehaviour
         anim.SetLayerWeight(layerIndex, 1);
     }
 
-    public void EnableIK(bool enableLeftHand, bool enableAim)
+    public void EnableIK(bool enableLeftHand, bool enableAim,float changeRate = 10)
     {
-        leftHandIKConstraint.weight = enableLeftHand ? 1 : 0;
-        weaponAimConstraint.weight = enableAim ? 1 : 0;
+        if (leftHandIKConstraint == null)
+        {
+            Debug.LogWarning("No IK assigned");
+            return;
+        }
+
+        rigChangeRate = changeRate;
+        leftHandTargetWeight = enableLeftHand ? 1 : 0;
+        weaponAimTargetWeight = enableAim ? 1 : 0;
     }
 
     private void SetupLeftHandIK(Transform leftHandTarget, Transform leftElbowTarget)
@@ -186,5 +218,13 @@ public class Enemy_Visuals : MonoBehaviour
         leftElbowIK.localPosition = leftElbowTarget.localPosition;
         leftElbowIK.localRotation = leftElbowTarget.localRotation;
     }
-    
+
+    private float AdjustIKWeight(float currentWeight,float targetWeight)
+    {
+        if (Mathf.Abs(currentWeight - targetWeight) > 0.05f)
+            return Mathf.Lerp(currentWeight, targetWeight, rigChangeRate * Time.deltaTime);
+        else
+            return targetWeight;
+    }
+
 }

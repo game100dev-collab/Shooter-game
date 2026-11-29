@@ -1,19 +1,17 @@
 using UnityEngine;
 
-public class EnemyAxe : MonoBehaviour
+public class Enemy_Axe : MonoBehaviour
 {
     [SerializeField] private GameObject impactFx;
     [SerializeField] private Rigidbody rb;
     [SerializeField] private Transform axeVisual;
-    
-    
-    private Transform player;
+
+
     private Vector3 direction;
-    private float timer = 1;
+    private Transform player;
     private float flySpeed;
-
     private float rotationSpeed;
-
+    private float timer = 1;
 
     public void AxeSetup(float flySpeed, Transform player, float timer)
     {
@@ -24,7 +22,6 @@ public class EnemyAxe : MonoBehaviour
         this.timer = timer;
     }
 
-
     private void Update()
     {
         axeVisual.Rotate(Vector3.right * rotationSpeed * Time.deltaTime);
@@ -33,10 +30,11 @@ public class EnemyAxe : MonoBehaviour
         if (timer > 0)
             direction = player.position + Vector3.up - transform.position;
 
-        
+
         rb.linearVelocity = direction.normalized * flySpeed;
         transform.forward = rb.linearVelocity;
     }
+
 
     private void OnTriggerEnter(Collider other)
     {
@@ -45,8 +43,9 @@ public class EnemyAxe : MonoBehaviour
 
         if (bullet != null || player != null)
         {
-            GameObject newFx = ObjectPool.instance.GetObject(impactFx);
-            newFx.transform.position = transform.position;
+            GameObject newFx = ObjectPool.instance.GetObject(impactFx,transform);
+
+            
 
             ObjectPool.instance.ReturnObject(gameObject);
             ObjectPool.instance.ReturnObject(newFx, 1f);

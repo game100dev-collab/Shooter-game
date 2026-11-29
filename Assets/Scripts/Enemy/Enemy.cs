@@ -1,20 +1,19 @@
-using System.Collections;
 using UnityEngine;
 using UnityEngine.AI;
+using System.Collections;
 
+[RequireComponent(typeof(NavMeshAgent))]
 public class Enemy : MonoBehaviour
 {
     [SerializeField] protected int healthPoints = 20;
-
-
+    
     [Header("Idle data")]
     public float idleTime;
-    public float aggeresionRange;
-
+    public float aggresionRange;
 
     [Header("Move data")]
     public float walkSpeed = 1.5f;
-    public float runSpeed = 3f;
+    public float runSpeed = 3;
     public float turnSpeed;
     private bool manualMovement;
     private bool manualRotation;
@@ -22,23 +21,25 @@ public class Enemy : MonoBehaviour
     [SerializeField] private Transform[] patrolPoints;
     private Vector3[] patrolPointsPosition;
     private int currentPatrolIndex;
-    
+
     public bool inBattleMode { get; private set; }
 
-
-    public Transform player { get; private set; }
+    public Transform player {  get; private set; }
     public Animator anim { get; private set; }
     public NavMeshAgent agent { get; private set; }
-    public EnemyStateMachine stateMachine { get; private set; } 
+    public EnemyStateMachine stateMachine { get; private set; }
     public Enemy_Visuals visuals { get; private set; }
+
+    public Enemy_Ragdoll ragdoll { get; private set; }
+
 
 
     protected virtual void Awake()
     {
         stateMachine = new EnemyStateMachine();
 
+        ragdoll = GetComponent<Enemy_Ragdoll>();
         visuals = GetComponent<Enemy_Visuals>();
-
         agent = GetComponent<NavMeshAgent>();
         anim = GetComponentInChildren<Animator>();
         player = GameObject.Find("Player").GetComponent<Transform>();
@@ -49,6 +50,7 @@ public class Enemy : MonoBehaviour
         InitializePatrolPoints();
     }
 
+  
 
     protected virtual void Update()
     {
@@ -56,9 +58,14 @@ public class Enemy : MonoBehaviour
             EnterBattleMode();
     }
 
+    protected virtual void InitializePerk()
+    {
+
+    }
+
     protected bool ShouldEnterBattleMode()
     {
-        if (IsPlayerInAggresionRange() && !inBattleMode)
+        if (IsPlayerInAgrresionRange() && !inBattleMode)
         {
             EnterBattleMode();
             return true;
@@ -72,19 +79,17 @@ public class Enemy : MonoBehaviour
         inBattleMode = true;
     }
 
-
     public virtual void GetHit()
     {
         EnterBattleMode();
         healthPoints--;
     }
 
-    public virtual void DeathImpact(Vector3 force, Vector3 hitPoint, Rigidbody rb)
+    public virtual void DeathImpact( Vector3 force,Vector3 hitPoint,Rigidbody rb)
     {
-        StartCoroutine(DeathImpactCoroutine(force, hitPoint, rb));
+        StartCoroutine(DeathImpactCourutine(force,hitPoint,rb));
     }
-
-    private IEnumerator DeathImpactCoroutine(Vector3 force, Vector3 hitPoint, Rigidbody rb)
+    private IEnumerator DeathImpactCourutine(Vector3 force, Vector3 hitPoint, Rigidbody rb)
     {
         yield return new WaitForSeconds(.1f);
 
@@ -97,27 +102,32 @@ public class Enemy : MonoBehaviour
 
         Vector3 currentEulerAngels = transform.rotation.eulerAngles;
 
+
         float yRotation = Mathf.LerpAngle(currentEulerAngels.y, targetRotation.eulerAngles.y, turnSpeed * Time.deltaTime);
 
         transform.rotation = Quaternion.Euler(currentEulerAngels.x, yRotation, currentEulerAngels.z);
     }
 
+    
 
-    public void ActiveManualMovement(bool manualMovement)  => this.manualMovement = manualMovement;
-
+    #region Animation events
+    public void ActivateManualMovement(bool manualMovement) => this.manualMovement = manualMovement;
     public bool ManualMovementActive() => manualMovement;
 
     public void ActivateManualRotation(bool manualRotation) => this.manualRotation = manualRotation;
-
-    public bool manualRotationActive() => manualRotation;
-
+    public bool ManualRotationActive() => manualRotation;
     public void AnimationTrigger() => stateMachine.currentState.AnimationTrigger();
+
+
 
     public virtual void AbilityTrigger()
     {
         stateMachine.currentState.AbilityTrigger();
     }
 
+    #endregion
+
+    #region Patrol logic
     public Vector3 GetPatrolDestination()
     {
         Vector3 destination = patrolPointsPosition[currentPatrolIndex];
@@ -129,7 +139,6 @@ public class Enemy : MonoBehaviour
 
         return destination;
     }
-    
     private void InitializePatrolPoints()
     {
         patrolPointsPosition = new Vector3[patrolPoints.Length];
@@ -141,10 +150,11 @@ public class Enemy : MonoBehaviour
         }
     }
 
-    public bool IsPlayerInAggresionRange() => Vector3.Distance(transform.position, player.position) < aggeresionRange;
+    #endregion
 
+    public bool IsPlayerInAgrresionRange() => Vector3.Distance(transform.position, player.position) < aggresionRange;
     protected virtual void OnDrawGizmos()
     {
-        Gizmos.DrawWireSphere(transform.position, aggeresionRange);
+        Gizmos.DrawWireSphere(transform.position, aggresionRange);
     }
 }

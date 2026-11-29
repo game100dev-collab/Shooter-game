@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using UnityEditor;
 using UnityEngine;
 
 [System.Serializable]
@@ -13,16 +12,15 @@ public struct AttackData_EnemyMelee
     public float animationSpeed;
     public AttackType_Melee attackType;
 }
-
-
 public enum AttackType_Melee { Close, Charge }
 public enum EnemyMelee_Type { Regular, Shield, Dodge, AxeThrow }
 
-
-
 public class Enemy_Melee : Enemy
 {
-    public IdleStat_Melee idleStat { get; private set; }
+
+
+    #region States
+    public IdleStat_Melee idleState { get; private set; }
     public MoveState_Melee moveState { get; private set; }
     public RecoveryState_Melee recoveryState { get; private set; }
     public ChaseState_Melee chaseState { get; private set; }
@@ -30,6 +28,7 @@ public class Enemy_Melee : Enemy
     public DeadState_Melee deadState { get; private set; }
     public AbilityState_Melee abilityState { get; private set; }
 
+    #endregion
 
     [Header("Enemy Settings")]
     public EnemyMelee_Type meleeType;
@@ -47,33 +46,31 @@ public class Enemy_Melee : Enemy
     private float lastTimeAxeThrown;
     public Transform axeStartPoint;
 
-
-    [Header("Attack data")]
+    [Header("Attack Data")]
     public AttackData_EnemyMelee attackData;
     public List<AttackData_EnemyMelee> attackList;
-
 
     protected override void Awake()
     {
         base.Awake();
 
-        idleStat = new IdleStat_Melee(this, stateMachine, "Idle");
+        idleState = new IdleStat_Melee(this, stateMachine, "Idle");
         moveState = new MoveState_Melee(this, stateMachine, "Move");
         recoveryState = new RecoveryState_Melee(this, stateMachine, "Recovery");
         chaseState = new ChaseState_Melee(this, stateMachine, "Chase");
         attackState = new AttackState_Melee(this, stateMachine, "Attack");
-        deadState = new DeadState_Melee(this, stateMachine, "Idle"); //^ Idle anim is just a place holder, we use regdoll.
+        deadState = new DeadState_Melee(this, stateMachine, "Idle"); // Idle anim is just a place holder,we use ragdoll
         abilityState = new AbilityState_Melee(this, stateMachine, "AxeThrow");
     }
 
     protected override void Start()
     {
         base.Start();
-        stateMachine.Initialize(idleStat);
+        stateMachine.Initialize(idleState);
+        ResetCooldown();
 
         InitializePerk();
         visuals.SetupLook();
-        ResetCooldown();
         UpdateAttackData();
     }
 
@@ -82,7 +79,12 @@ public class Enemy_Melee : Enemy
     {
         base.Update();
         stateMachine.currentState.Update();
+
+       
     }
+
+
+
 
     public override void EnterBattleMode()
     {
@@ -93,7 +95,26 @@ public class Enemy_Melee : Enemy
         stateMachine.ChangeState(recoveryState);
     }
 
-    private void InitializePerk()
+    public override void AbilityTrigger()
+    {
+        base.AbilityTrigger();
+
+        walkSpeed = walkSpeed * .6f;
+        visuals.EnableWeaponModel(false);
+    }
+
+    public void UpdateAttackData()
+    {
+        EnemyWeapon_Model currentWeapon = visuals.currentWeaponModel.GetComponent<EnemyWeapon_Model>();
+
+        if (currentWeapon.weaponData != null)
+        {
+            attackList = new List<AttackData_EnemyMelee>(currentWeapon.weaponData.attackData);
+            turnSpeed = currentWeapon.weaponData.turnSpeed;
+        }
+    }
+
+    protected override void InitializePerk()
     {
         if (meleeType == EnemyMelee_Type.AxeThrow)
         {
@@ -108,25 +129,18 @@ public class Enemy_Melee : Enemy
             weaponType = Enemy_MeleeWeaponType.OneHand;
         }
 
-
         if (meleeType == EnemyMelee_Type.Dodge)
         {
             weaponType = Enemy_MeleeWeaponType.Unarmed;
         }
-        
     }
 
     public override void GetHit()
     {
         base.GetHit();
-        
-        if (healthPoints <= 0)
-            stateMachine.ChangeState(deadState);
-    }
 
-    public void EnableWeaponModel(bool active)
-    {
-        visuals.currentWeaponModel.gameObject.SetActive(active);
+        if (healthPoints <= 0 && stateMachine.currentState != deadState)
+            stateMachine.ChangeState(deadState);
     }
 
 
@@ -143,53 +157,38 @@ public class Enemy_Melee : Enemy
 
         float dodgeAnimationDuration = GetAnimationClipDuration("Dodge roll");
 
-
         if (Time.time > dodgeCooldown + dodgeAnimationDuration + lastTimeDodge)
         {
             lastTimeDodge = Time.time;
-            anim.SetTrigger("DodgeRoll");
+            anim.SetTrigger("Dodge");
         }
     }
 
-
-    public override void AbilityTrigger()
+    public void ThrowAxe()
     {
-        base.AbilityTrigger();
+        GameObject newAxe = ObjectPool.instance.GetObject(axePrefab, axeStartPoint);
 
-        walkSpeed = walkSpeed * .6f;
-        EnableWeaponModel(false);
+        newAxe.GetComponent<Enemy_Axe>().AxeSetup(axeFlySpeed, player, axeAimTimer);
     }
-
-    public void UpdateAttackData()
-    {
-        EnemyWeapon_Model currentWeapon = visuals.currentWeaponModel.GetComponent<EnemyWeapon_Model>();
-
-        if (currentWeapon.weaponData != null)
-        {
-            attackList = new List<AttackData_EnemyMelee>(currentWeapon.weaponData.attackData);
-            turnSpeed = currentWeapon.weaponData.turnSpeed;
-        }
-    }
-
     public bool CanThrowAxe()
     {
         if (meleeType != EnemyMelee_Type.AxeThrow)
             return false;
 
-        if (Time.time > lastTimeAxeThrown + axeThrowCooldown)
+        if (Time.time > axeThrowCooldown + lastTimeAxeThrown)
         {
             lastTimeAxeThrown = Time.time;
             return true;
         }
-
         return false;
     }
-
     private void ResetCooldown()
     {
         lastTimeDodge -= dodgeCooldown;
         lastTimeAxeThrown -= axeThrowCooldown;
     }
+
+    
 
     private float GetAnimationClipDuration(string clipName)
     {
@@ -201,6 +200,7 @@ public class Enemy_Melee : Enemy
                 return clip.length;
         }
 
+        Debug.Log(clipName + "animation not found!");
         return 0;
     }
 
@@ -212,5 +212,6 @@ public class Enemy_Melee : Enemy
 
         Gizmos.color = Color.yellow;
         Gizmos.DrawWireSphere(transform.position, attackData.attackRange);
+
     }
 }

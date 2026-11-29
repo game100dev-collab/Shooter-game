@@ -29,12 +29,6 @@ public class MoveState_Melee : EnemyState
         enemy.FaceTarget(GetNextPathPoint());
 
         if (enemy.agent.remainingDistance <= enemy.agent.stoppingDistance + .05f)
-            stateMachine.ChangeState(enemy.idleStat);
-    }
-
-
-    public override void Exit()
-    {
-        base.Exit();
+            stateMachine.ChangeState(enemy.idleState);
     }
 }

@@ -7,29 +7,28 @@ public class BattleState_Range : EnemyState
     private float lastTimeShot = -10;
     private int bulletsShot = 0;
 
-
     private int bulletsPerAttack;
     private float weaponCooldown;
 
     private float coverCheckTimer;
-
+    private bool firstTimeAttack = true;
     public BattleState_Range(Enemy enemyBase, EnemyStateMachine stateMachine, string animBoolName) : base(enemyBase, stateMachine, animBoolName)
     {
         enemy = enemyBase as Enemy_Range;
     }
-
     public override void Enter()
     {
         base.Enter();
+        SetupValuesForFirstAttack();
 
         enemy.agent.isStopped = true;
         enemy.agent.velocity = Vector3.zero;
 
-        bulletsPerAttack = enemy.weaponData.GetBulletsPerAttack();
-        weaponCooldown = enemy.weaponData.GetWeaponCooldown();
-
         enemy.visuals.EnableIK(true, true);
+
+        stateTimer = enemy.attackDelay;
     }
+
 
     public override void Update()
     {
@@ -38,13 +37,25 @@ public class BattleState_Range : EnemyState
         if (enemy.IsSeeingPlayer())
             enemy.FaceTarget(enemy.aim.position);
 
-        if (enemy.IsPlayerInAggresionRange() == false && ReadyToChangeCover())
+        if (enemy.CanThrowGrenade())
+            stateMachine.ChangeState(enemy.throwGrenadeState);
+
+        if (MustAdvancePlayer())
             stateMachine.ChangeState(enemy.advancePlayerState);
 
         ChangeCoverIfShould();
 
+        if (stateTimer > 0)
+            return;
+
         if (WeaponOutOfBullets())
         {
+            if (enemy.IsUnstoppable() && UnstoppableWalkReady())
+            {
+                enemy.advanceDuration = weaponCooldown;
+                stateMachine.ChangeState(enemy.advancePlayerState);
+            }
+
             if (WeaponOnCooldown())
                 AttemptToResetWeapon();
 
@@ -58,8 +69,26 @@ public class BattleState_Range : EnemyState
         }
     }
 
-    
-    #region Cover System region
+    private bool MustAdvancePlayer()
+    {
+        if (enemy.IsUnstoppable())
+            return false;
+
+        return enemy.IsPlayerInAgrresionRange() == false && ReadyToLeaveCover();
+    }
+
+    private bool UnstoppableWalkReady()
+    {
+        float distanceToPlayer = Vector3.Distance(enemy.transform.position, enemy.player.position);
+        bool outOfStoppingDistance = distanceToPlayer > enemy.advanceStoppingDistance;
+        bool unstoppableWalkOnCooldown =
+            Time.time < enemy.weaponData.maxWeaponCooldown + enemy.advancePlayerState.lastTimeAdvanced;
+
+        return outOfStoppingDistance && unstoppableWalkOnCooldown == false;
+    }
+
+    #region Cover system region
+
 
     private bool ReadyToLeaveCover()
     {
@@ -75,9 +104,9 @@ public class BattleState_Range : EnemyState
 
         if (coverCheckTimer < 0)
         {
-            coverCheckTimer = .5f; //& We do cover check each .5f seconds
+            coverCheckTimer = .5f; // We do cover check each .5f seconds
 
-            if (ReadyToChangeCover())
+            if (ReadyToChangeCover() && ReadyToLeaveCover())
             {
                 if (enemy.CanGetCover())
                     stateMachine.ChangeState(enemy.runToCoverState);
@@ -88,10 +117,11 @@ public class BattleState_Range : EnemyState
     private bool ReadyToChangeCover()
     {
         bool inDanger = IsPlayerInClearSight() || IsPlayerClose();
-        bool advanceTimIsOver = Time.time > enemy.advancePlayerState.lastTimeAdvanced + enemy.advanceTime;
+        bool advanceTimeIsOver = Time.time > enemy.advancePlayerState.lastTimeAdvanced + enemy.advanceDuration;
 
-        return inDanger && advanceTimIsOver;
+        return inDanger && advanceTimeIsOver;
     }
+
 
     private bool IsPlayerClose()
     {
@@ -102,31 +132,29 @@ public class BattleState_Range : EnemyState
     {
         Vector3 directionToPlayer = enemy.player.transform.position - enemy.transform.position;
 
+
         if (Physics.Raycast(enemy.transform.position, directionToPlayer, out RaycastHit hit))
         {
-            return hit.collider.gameObject.GetComponentInParent<Player>();
+            return hit.transform.parent == enemy.player;
         }
 
         return false;
     }
 
-    #endregion
 
+    #endregion
 
     #region Weapon region
 
     private void AttemptToResetWeapon()
     {
         bulletsShot = 0;
-
         bulletsPerAttack = enemy.weaponData.GetBulletsPerAttack();
         weaponCooldown = enemy.weaponData.GetWeaponCooldown();
-    }  
-    
+    }
     private bool WeaponOnCooldown() => Time.time > lastTimeShot + weaponCooldown;
     private bool WeaponOutOfBullets() => bulletsShot >= bulletsPerAttack;
     private bool CanShoot() => Time.time > lastTimeShot + 1 / enemy.weaponData.fireRate;
-     
     private void Shoot()
     {
         enemy.FireSingleBullet();
@@ -134,13 +162,15 @@ public class BattleState_Range : EnemyState
         bulletsShot++;
     }
 
-    #endregion
-
-    public override void Exit()
+    private void SetupValuesForFirstAttack()
     {
-        base.Exit();
-
-        enemy.visuals.EnableIK(false, false);
+        if (firstTimeAttack)
+        {
+            firstTimeAttack = false;
+            bulletsPerAttack = enemy.weaponData.GetBulletsPerAttack();
+            weaponCooldown = enemy.weaponData.GetWeaponCooldown();
+        }
     }
 
+    #endregion
 }

@@ -5619,14 +5619,15 @@ MonoBehaviour:
   healthPoints: 20
   idleTime: 1.5
   aggeresionRange: 1
-  moveSpeed: 1.5
-  chaseSpeed: 4
+  walkSpeed: 1.5
+  runSpeed: 3
   turnSpeed: 5
   patrolPoints:
   - {fileID: 8022954562075600940}
   - {fileID: 93277347541378957}
   - {fileID: 5459095913478978357}
   meleeType: 0
+  weaponType: 0
   shieldTransform: {fileID: 2049397136580557}
   dodgeCooldown: 5
   axePrefab: {fileID: 8783620314767163002, guid: 4371b2593d9b17e418e38bf6255eb81b, type: 3}
@@ -5666,7 +5667,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c30a071c96613dd4e9af7f8e9c8e1085, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  ragdollParent: {fileID: 0}
+  ragdollParent: {fileID: 3421338802703620338}
 --- !u!114 &3552383496133255198
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -5679,8 +5680,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b715c6ceb982d424dbc7b37417b96962, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  weaponModels: []
-  weaponType: 0
+  grenadeModel: {fileID: 0}
   corruptionCrystals: []
   corruptionAmount: 5
   colorTexture:
@@ -5689,6 +5689,10 @@ MonoBehaviour:
   - {fileID: 2800000, guid: 94e5028e94f2e744eba7cbf8dfaddc2e, type: 3}
   - {fileID: 2800000, guid: fc174a5d5c969b444ae580b5f0107919, type: 3}
   skinnedMeshRenderer: {fileID: 6385895502956951680}
+  leftHandIK: {fileID: 0}
+  leftElbowIK: {fileID: 0}
+  leftHandIKConstraint: {fileID: 0}
+  weaponAimConstraint: {fileID: 0}
 --- !u!1 &7929106085734749353
 GameObject:
   m_ObjectHideFlags: 0

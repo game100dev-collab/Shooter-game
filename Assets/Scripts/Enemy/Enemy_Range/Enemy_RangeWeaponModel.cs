@@ -1,6 +1,6 @@
 using UnityEngine;
 
-public enum Enemy_RangeWeaponHoldType { Common, LowHold, HighHold }
+public enum Enemy_RangeWeaponHoldType { Common, LowHold, HighHold };
 
 public class Enemy_RangeWeaponModel : MonoBehaviour
 {
@@ -10,5 +10,6 @@ public class Enemy_RangeWeaponModel : MonoBehaviour
     public Enemy_RangeWeaponHoldType weaponHoldType;
 
     public Transform leftHandTarget;
-    public Transform leftElbowTarget;    
+    public Transform leftElbowTarget;
+
 }

@@ -13,6 +13,13 @@ public class IdleState_Range : EnemyState
     {
         base.Enter();
 
+        enemy.anim.SetFloat("IdleAnimIndex", Random.Range(0, 3));
+
+        enemy.visuals.EnableIK(true, false);
+
+        if (enemy.weaponType == Enemy_RangeWeaponType.Pistol)
+            enemy.visuals.EnableIK(false, false);
+
         stateTimer = enemy.idleTime;
     }
 
@@ -23,5 +30,4 @@ public class IdleState_Range : EnemyState
         if (stateTimer < 0)
             stateMachine.ChangeState(enemy.moveState);
     }
-
 }

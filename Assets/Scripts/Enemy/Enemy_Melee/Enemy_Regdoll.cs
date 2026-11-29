@@ -7,7 +7,6 @@ public class Enemy_Ragdoll : MonoBehaviour
     private Collider[] ragdollColliders;
     private Rigidbody[] ragdollRigidbodies;
 
-
     private void Awake()
     {
         ragdollColliders = GetComponentsInChildren<Collider>();
@@ -31,5 +30,4 @@ public class Enemy_Ragdoll : MonoBehaviour
             cd.enabled = active;
         }
     }
-
 }

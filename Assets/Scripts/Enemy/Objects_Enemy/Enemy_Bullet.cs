@@ -4,14 +4,14 @@ public class Enemy_Bullet : Bullet
 {
     protected override void OnCollisionEnter(Collision collision)
     {
-        CreateImpactFx(collision);
+        CreateImpactFx();
         ReturnBulletToPool();
 
         Player player = collision.gameObject.GetComponentInParent<Player>();
 
-        // if (player != null)
-        // {
-        //     Debug.Log("Shoot the player");
-        // }
+        //if (player != null)
+        //{
+        //    Debug.Log("Shot the player");
+        //}
     }
 }

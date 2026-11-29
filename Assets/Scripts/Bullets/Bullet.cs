@@ -2,26 +2,27 @@ using UnityEngine;
 
 public class Bullet : MonoBehaviour
 {
-    private float impactForce = 0;
+    private float impactForce;
 
     private BoxCollider cd;
     private Rigidbody rb;
-    private TrailRenderer trailRenderer;
     private MeshRenderer meshRenderer;
+    private TrailRenderer trailRenderer;
 
-    [SerializeField] private GameObject bulletImbactFX;
+
+    [SerializeField] private GameObject bulletImpactFX;
+
 
     private Vector3 startPosition;
     private float flyDistance;
     private bool bulletDisabled;
 
-
     protected virtual void Awake()
     {
         cd = GetComponent<BoxCollider>();
         rb = GetComponent<Rigidbody>();
-        trailRenderer = GetComponent<TrailRenderer>();
         meshRenderer = GetComponent<MeshRenderer>();
+        trailRenderer = GetComponent<TrailRenderer>();
     }
 
     public void BulletSetup(float flyDistance = 100, float impactForce = 100)
@@ -32,15 +33,16 @@ public class Bullet : MonoBehaviour
         cd.enabled = true;
         meshRenderer.enabled = true;
 
+        trailRenderer.Clear();
         trailRenderer.time = .25f;
         startPosition = transform.position;
-        this.flyDistance = flyDistance + .5f;
+        this.flyDistance = flyDistance + .5f; // magic number .5f is a length of tip of the laser ( Check method UpdateAimVisuals() on PlayerAim script) ;
     }
 
     protected virtual void Update()
     {
         FadeTrailIfNeeded();
-        DesableBulletIfNeeded();
+        DisableBulletIfNeeded();
         ReturnToPoolIfNeeded();
     }
 
@@ -49,8 +51,7 @@ public class Bullet : MonoBehaviour
         if (trailRenderer.time < 0)
             ReturnBulletToPool();
     }
-
-    protected void DesableBulletIfNeeded()
+    protected void DisableBulletIfNeeded()
     {
         if (Vector3.Distance(startPosition, transform.position) > flyDistance && !bulletDisabled)
         {
@@ -59,19 +60,16 @@ public class Bullet : MonoBehaviour
             bulletDisabled = true;
         }
     }
-
     protected void FadeTrailIfNeeded()
     {
         if (Vector3.Distance(startPosition, transform.position) > flyDistance - 1.5f)
-            trailRenderer.time -= 2 * Time.deltaTime;
+            trailRenderer.time -= 2 * Time.deltaTime; // magic number 2 is choosen trhou testing
     }
-
 
     protected virtual void OnCollisionEnter(Collision collision)
     {
-        CreateImpactFx(collision);
+        CreateImpactFx();
         ReturnBulletToPool();
-
 
         Enemy enemy = collision.gameObject.GetComponentInParent<Enemy>();
         EnemyShield shield = collision.gameObject.GetComponent<EnemyShield>();
@@ -82,7 +80,6 @@ public class Bullet : MonoBehaviour
             return;
         }
 
-
         if (enemy != null)
         {
             Vector3 force = rb.linearVelocity.normalized * impactForce;
@@ -91,21 +88,15 @@ public class Bullet : MonoBehaviour
             enemy.GetHit();
             enemy.DeathImpact(force, collision.contacts[0].point, hitRigidbody);
         }
-                    
     }
+
 
     protected void ReturnBulletToPool() => ObjectPool.instance.ReturnObject(gameObject);
 
-    protected void CreateImpactFx(Collision collision)
+
+    protected void CreateImpactFx()
     {
-        if (collision.contacts.Length > 0)
-        {
-            ContactPoint contact = collision.contacts[0];
-
-            GameObject newImbactFx = ObjectPool.instance.GetObject(bulletImbactFX);
-            newImbactFx.transform.position = contact.point;
-
-            ObjectPool.instance.ReturnObject(newImbactFx, 1);
-        }
+        GameObject newImpactFx = ObjectPool.instance.GetObject(bulletImpactFX, transform);
+        ObjectPool.instance.ReturnObject(newImpactFx, 1);
     }
 }

@@ -1,19 +1,32 @@
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
 public enum CoverPerk { Unavalible, CanTakeCover, CanTakeAndChangeCover }
-
+public enum UnstoppablePerk { Unavalible, Unstoppable}
+public enum GrenadePerk { Unavalible, CanThrowGrenade}
 public class Enemy_Range : Enemy
 {
-    [Header("Enemy Perks")]
+    [Header("Enemy perks")]
     public CoverPerk coverPerk;
+    public UnstoppablePerk unstoppablePerk;
+    public GrenadePerk grenadePerk;
+
+    [Header("Grenade perk")]
+    public GameObject grenadePrefab;
+    public float impactPower;
+    public float explosionTimer = .75f;
+    public float timeToTarget = 1.2f;
+    public float grenadeCooldown;
+    private float lastTimeGrenadeThrown = -10;
+    [SerializeField] private Transform grenadeStartPoint;
+
 
 
     [Header("Advance perk")]
     public float advanceSpeed;
     public float advanceStoppingDistance;
-    public float advanceTime = 2.5f;
-
+    public float advanceDuration = 2.5f;
 
     [Header("Cover system")]
     public float minCoverTime;
@@ -21,8 +34,8 @@ public class Enemy_Range : Enemy
     public CoverPoint currentCover { get; private set; }
     public CoverPoint lastCover { get; private set; }
 
-
     [Header("Weapon details")]
+    public float attackDelay;
     public Enemy_RangeWeaponType weaponType;
     public Enemy_RangeWeaponData weaponData;
 
@@ -31,7 +44,6 @@ public class Enemy_Range : Enemy
     public Transform weaponHolder;
     public GameObject bulletPrefab;
 
-
     [Header("Aim details")]
     public float slowAim = 4;
     public float fastAim = 20;
@@ -39,8 +51,8 @@ public class Enemy_Range : Enemy
     public Transform playersBody;
     public LayerMask whatToIgnore;
 
-    
-    [SerializeField] private List<Enemy_RangeWeaponData> avalibeWeaponData;
+
+    [SerializeField] List<Enemy_RangeWeaponData> avalibleWeaponData;
 
     #region States
 
@@ -49,7 +61,8 @@ public class Enemy_Range : Enemy
     public BattleState_Range battleState { get; private set; }
     public RunToCoverState_Range runToCoverState { get; private set; }
     public AdvancePlayerState_Range advancePlayerState { get; private set; }
-
+    public ThrowGrenadeState_Range throwGrenadeState { get; private set; }
+    public DeadState_Range deadState { get; private set; }
     #endregion
 
     protected override void Awake()
@@ -61,9 +74,9 @@ public class Enemy_Range : Enemy
         battleState = new BattleState_Range(this, stateMachine, "Battle");
         runToCoverState = new RunToCoverState_Range(this, stateMachine, "Run");
         advancePlayerState = new AdvancePlayerState_Range(this, stateMachine, "Advance");
-
+        throwGrenadeState = new ThrowGrenadeState_Range(this, stateMachine, "ThrowGrenade");
+        deadState = new DeadState_Range(this, stateMachine, "Idle");// idle is a place holder,we using ragdoll
     }
-
 
     protected override void Start()
     {
@@ -72,11 +85,12 @@ public class Enemy_Range : Enemy
         playersBody = player.GetComponent<Player>().playerBody;
         aim.parent = null;
 
+        InitializePerk();
+
         stateMachine.Initialize(idleState);
         visuals.SetupLook();
         SetupWeapon();
     }
-
 
     protected override void Update()
     {
@@ -85,20 +99,84 @@ public class Enemy_Range : Enemy
         stateMachine.currentState.Update();
     }
 
+    public override void GetHit()
+    {
+        base.GetHit();
+
+        if (healthPoints <= 0 && stateMachine.currentState != deadState)
+            stateMachine.ChangeState(deadState);
+    }
+
+    public bool CanThrowGrenade()
+    {
+        if (grenadePerk == GrenadePerk.Unavalible)
+            return false;
+
+        if(Vector3.Distance(player.transform.position, transform.position) < safeDistance)
+            return false;
+
+        if (Time.time > grenadeCooldown + lastTimeGrenadeThrown)
+            return true;
+
+        return false;
+    }
+
+    public void ThrowGrenade()
+    {
+        lastTimeGrenadeThrown = Time.time;
+        visuals.EnableGrenadeModel(false);
+
+        GameObject newGrenade = ObjectPool.instance.GetObject(grenadePrefab,grenadeStartPoint);
+        Enemy_Grenade newGrenadeScript = newGrenade.GetComponent<Enemy_Grenade>();
+
+        if (stateMachine.currentState == deadState)
+        {
+            newGrenadeScript.SetupGrenade(transform.position, 1,explosionTimer,impactPower);
+            return;
+        }
+
+        newGrenadeScript.SetupGrenade(player.transform.position, timeToTarget,explosionTimer,impactPower);
+    }
+
+    protected override void InitializePerk()
+    {
+        if (IsUnstoppable())
+        {
+            advanceSpeed = 1;
+            anim.SetFloat("AdvanceAnimIndex", 1); // 1 is a slow walk animation
+        }
+    }
+
+    public override void EnterBattleMode()
+    {
+        if (inBattleMode)
+            return;
+
+        base.EnterBattleMode();
+
+
+        if (CanGetCover())
+        {
+            stateMachine.ChangeState(runToCoverState);
+        }
+        else
+            stateMachine.ChangeState(battleState);
+
+    }
+
     #region Cover System
 
     public bool CanGetCover()
     {
         if (coverPerk == CoverPerk.Unavalible)
             return false;
-        
+
         currentCover = AttemptToFindCover()?.GetComponent<CoverPoint>();
 
         if (lastCover != currentCover && currentCover != null)
             return true;
-        
-        Debug.LogWarning("No cover found!");
 
+        Debug.LogWarning("No cover found!");
         return false;
     }
 
@@ -117,11 +195,10 @@ public class Enemy_Range : Enemy
         foreach (CoverPoint coverPoint in collectedCoverPoints)
         {
             float currentDistance = Vector3.Distance(transform.position, coverPoint.transform.position);
-
             if (currentDistance < shortestDistance)
             {
                 closestCoverPoint = coverPoint;
-                shortestDistance= currentDistance;
+                shortestDistance = currentDistance;
             }
         }
 
@@ -131,14 +208,15 @@ public class Enemy_Range : Enemy
             lastCover = currentCover;
 
             currentCover = closestCoverPoint;
-            currentCover .SetOccupied(true);
+            currentCover.SetOccupied(true);
 
             return currentCover.transform;
         }
 
+
         return null;
     }
-    
+
     private List<Cover> CollectNearByCovers()
     {
         float coverRadiusCheck = 30;
@@ -150,23 +228,20 @@ public class Enemy_Range : Enemy
             Cover cover = collider.GetComponent<Cover>();
 
             if (cover != null && collectedCovers.Contains(cover) == false)
-                collectedCovers.Add(cover);  
+                collectedCovers.Add(cover);
         }
 
         return collectedCovers;
     }
 
     #endregion
-
-
     public void FireSingleBullet()
     {
         anim.SetTrigger("Shoot");
 
         Vector3 bulletsDirection = (aim.position - gunPoint.position).normalized;
 
-        GameObject newBullet = ObjectPool.instance.GetObject(bulletPrefab);
-        newBullet.transform.position = gunPoint.position;
+        GameObject newBullet = ObjectPool.instance.GetObject(bulletPrefab,gunPoint);
         newBullet.transform.rotation = Quaternion.LookRotation(gunPoint.forward);
 
         newBullet.GetComponent<Enemy_Bullet>().BulletSetup();
@@ -176,34 +251,19 @@ public class Enemy_Range : Enemy
         Vector3 bulletDirectionWithSpread = weaponData.ApplyWeaponSpread(bulletsDirection);
 
         rbNewBullet.mass = 20 / weaponData.bulletSpeed;
-        rbNewBullet.linearVelocity = bulletDirectionWithSpread * weaponData.bulletSpeed; 
+        rbNewBullet.linearVelocity = bulletDirectionWithSpread * weaponData.bulletSpeed;
+
     }
-
-    public override void EnterBattleMode()
-    {
-        if (inBattleMode)
-            return;
-
-        base.EnterBattleMode();
-        
-
-        if (CanGetCover())
-        {
-            stateMachine.ChangeState(runToCoverState);
-        }
-        else
-            stateMachine.ChangeState(battleState);
-    }
-
     private void SetupWeapon()
     {
         List<Enemy_RangeWeaponData> filteredData = new List<Enemy_RangeWeaponData>();
 
-        foreach (var weaponData in avalibeWeaponData)
+        foreach (var weaponData in avalibleWeaponData)
         {
             if (weaponData.weaponType == weaponType)
                 filteredData.Add(weaponData);
         }
+
 
         if (filteredData.Count > 0)
         {
@@ -211,10 +271,11 @@ public class Enemy_Range : Enemy
             weaponData = filteredData[random];
         }
         else
-            Debug.LogWarning("No avalible weapon data found!");
+            Debug.LogWarning("No avalible weapon data was found!");
+
+
 
         gunPoint = visuals.currentWeaponModel.GetComponent<Enemy_RangeWeaponModel>().gunPoint;
-        
     }
 
     #region Enemy's aim region
@@ -250,4 +311,7 @@ public class Enemy_Range : Enemy
     }
 
     #endregion
+
+    public bool IsUnstoppable() => unstoppablePerk == UnstoppablePerk.Unstoppable;
+
 }
