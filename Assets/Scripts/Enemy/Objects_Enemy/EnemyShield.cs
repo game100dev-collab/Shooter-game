@@ -1,7 +1,6 @@
-using System.Runtime.CompilerServices;
 using UnityEngine;
 
-public class EnemyShield : MonoBehaviour
+public class EnemyShield : MonoBehaviour, IDamagable
 {
     private Enemy_Melee enemy;
     [SerializeField] private int durability;
@@ -10,17 +9,23 @@ public class EnemyShield : MonoBehaviour
     private void Awake()
     {
         enemy = GetComponentInParent<Enemy_Melee>();
+        durability = enemy.shieldDurability;
     }
 
-    public void ReduceDurability()
+    public void ReduceDurability(int damage)
     {
-        durability--;
+        durability -= damage;
 
         if (durability <= 0)
         {
             enemy.anim.SetFloat("ChaseIndex", 0);
-            Destroy(gameObject);
+            gameObject.SetActive(false);
         }
             
+    }
+
+    public void TakeDamage(int damage)
+    {
+        ReduceDurability(damage);
     }
 }

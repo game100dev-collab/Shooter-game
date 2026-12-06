@@ -4,6 +4,7 @@ using UnityEngine;
 [System.Serializable]
 public struct AttackData_EnemyMelee
 {
+    public int attackDamage;
     public string attackName;
     public float attackRange;
     public float moveSpeed;
@@ -12,13 +13,12 @@ public struct AttackData_EnemyMelee
     public float animationSpeed;
     public AttackType_Melee attackType;
 }
+
 public enum AttackType_Melee { Close, Charge }
 public enum EnemyMelee_Type { Regular, Shield, Dodge, AxeThrow }
 
 public class Enemy_Melee : Enemy
 {
-
-
     #region States
     public IdleStat_Melee idleState { get; private set; }
     public MoveState_Melee moveState { get; private set; }
@@ -34,11 +34,19 @@ public class Enemy_Melee : Enemy
     public EnemyMelee_Type meleeType;
     public Enemy_MeleeWeaponType weaponType;
 
+
+    [Header("Shield")]
+    public int shieldDurability;
     public Transform shieldTransform;
+
+
+    [Header("Dodge")]
     public float dodgeCooldown;
     private float lastTimeDodge = -10;
 
+
     [Header("Axe throw ability")]
+    public int axeDamage;
     public GameObject axePrefab;
     public float axeFlySpeed;
     public float axeAimTimer;
@@ -46,9 +54,15 @@ public class Enemy_Melee : Enemy
     private float lastTimeAxeThrown;
     public Transform axeStartPoint;
 
+
     [Header("Attack Data")]
     public AttackData_EnemyMelee attackData;
     public List<AttackData_EnemyMelee> attackList;
+    private EnemyWeapon_Model currentWeapon;
+    private bool isAttackReady;
+    [Space]
+    [SerializeField] private GameObject meleeAttackFx;
+
 
     protected override void Awake()
     {
@@ -80,10 +94,8 @@ public class Enemy_Melee : Enemy
         base.Update();
         stateMachine.currentState.Update();
 
-       
+        MeleeAttackCheck(currentWeapon.damagePoints, currentWeapon.attackRadius, meleeAttackFx, attackData.attackDamage);
     }
-
-
 
 
     public override void EnterBattleMode()
@@ -103,9 +115,10 @@ public class Enemy_Melee : Enemy
         visuals.EnableWeaponModel(false);
     }
 
+
     public void UpdateAttackData()
     {
-        EnemyWeapon_Model currentWeapon = visuals.currentWeaponModel.GetComponent<EnemyWeapon_Model>();
+        currentWeapon = visuals.currentWeaponModel.GetComponent<EnemyWeapon_Model>();
 
         if (currentWeapon.weaponData != null)
         {
@@ -135,11 +148,11 @@ public class Enemy_Melee : Enemy
         }
     }
 
-    public override void GetHit()
+    public override void Die()
     {
-        base.GetHit();
+        base.Die();
 
-        if (healthPoints <= 0 && stateMachine.currentState != deadState)
+        if (stateMachine.currentState != deadState)
             stateMachine.ChangeState(deadState);
     }
 
@@ -168,7 +181,7 @@ public class Enemy_Melee : Enemy
     {
         GameObject newAxe = ObjectPool.instance.GetObject(axePrefab, axeStartPoint);
 
-        newAxe.GetComponent<Enemy_Axe>().AxeSetup(axeFlySpeed, player, axeAimTimer);
+        newAxe.GetComponent<Enemy_Axe>().AxeSetup(axeFlySpeed, player, axeAimTimer, axeDamage);
     }
     public bool CanThrowAxe()
     {

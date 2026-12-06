@@ -13,15 +13,18 @@ MonoBehaviour:
   m_Name: Enemy_Melee_Unarmed
   m_EditorClassIdentifier: 
   attackData:
-  - attackName: Flying Kick
+  - attackDamage: 30
+    attackName: Flying Kick
     attackRange: 2
     moveSpeed: 5
     attackIndex: 0
     animationSpeed: 0
     attackType: 1
-  - attackName: Boxin Attack
+  - attackDamage: 22
+    attackName: Boxin Attack
     attackRange: 1
     moveSpeed: 0
     attackIndex: 1
-    animationSpeed: 1.4
+    animationSpeed: 1.5
     attackType: 0
+  turnSpeed: 10

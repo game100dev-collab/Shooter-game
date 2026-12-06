@@ -2,10 +2,14 @@ using UnityEngine;
 using UnityEngine.AI;
 using System.Collections;
 
+public enum EnemyType { Melee, Range, Boss, Random }
+
 [RequireComponent(typeof(NavMeshAgent))]
 public class Enemy : MonoBehaviour
 {
-    [SerializeField] protected int healthPoints = 20;
+    public EnemyType enemyType;
+    public LayerMask whatIsAlly;
+    public LayerMask whatIsPlayer;
     
     [Header("Idle data")]
     public float idleTime;
@@ -23,14 +27,18 @@ public class Enemy : MonoBehaviour
     private int currentPatrolIndex;
 
     public bool inBattleMode { get; private set; }
+    protected bool isMeleeAttackReady;
 
     public Transform player {  get; private set; }
     public Animator anim { get; private set; }
     public NavMeshAgent agent { get; private set; }
     public EnemyStateMachine stateMachine { get; private set; }
     public Enemy_Visuals visuals { get; private set; }
+    public Enemy_Health health { get; private set; }
 
-    public Enemy_Ragdoll ragdoll { get; private set; }
+    public Ragdoll ragdoll { get; private set; }
+
+    public Enemy_DropController dropController { get; private set; }
 
 
 
@@ -38,10 +46,12 @@ public class Enemy : MonoBehaviour
     {
         stateMachine = new EnemyStateMachine();
 
-        ragdoll = GetComponent<Enemy_Ragdoll>();
+        health = GetComponent<Enemy_Health>();
+        ragdoll = GetComponent<Ragdoll>();
         visuals = GetComponent<Enemy_Visuals>();
         agent = GetComponent<NavMeshAgent>();
         anim = GetComponentInChildren<Animator>();
+        dropController = GetComponent<Enemy_DropController>();
         player = GameObject.Find("Player").GetComponent<Transform>();
     }
 
@@ -63,6 +73,15 @@ public class Enemy : MonoBehaviour
 
     }
 
+    public virtual void MakeEnemyVIP()
+    {
+        int additionalHealth = Mathf.RoundToInt(health.currentHealth * 1.5f);
+
+        health.currentHealth += additionalHealth;
+
+        transform.localScale = transform.localScale * 1.15f;
+    }
+
     protected bool ShouldEnterBattleMode()
     {
         if (IsPlayerInAgrresionRange() && !inBattleMode)
@@ -79,15 +98,58 @@ public class Enemy : MonoBehaviour
         inBattleMode = true;
     }
 
-    public virtual void GetHit()
+    public virtual void GetHit(int damage)
     {
+        health.ReduceHealth(damage);
+
+        if (health.ShouldDie())
+            Die();
+
         EnterBattleMode();
-        healthPoints--;
     }
 
-    public virtual void DeathImpact( Vector3 force,Vector3 hitPoint,Rigidbody rb)
+    public virtual void Die()
     {
-        StartCoroutine(DeathImpactCourutine(force,hitPoint,rb));
+        dropController.DropItems();
+
+        MissionObject_HuntTarget huntTarget = GetComponent<MissionObject_HuntTarget>();
+        huntTarget?.InvoKeOnTargetKilled();
+    }
+
+    public virtual void MeleeAttackCheck(Transform[] damagePoints, float attackCheckRadius, GameObject fx, int damage)
+    {
+        if (isMeleeAttackReady == false)
+            return;
+
+        foreach (Transform attackPoint in damagePoints)
+        {
+            Collider[] detectedHits = 
+                Physics.OverlapSphere(attackPoint.position, attackCheckRadius, whatIsPlayer);
+
+            for (int i = 0; i < detectedHits.Length; i++)
+            {
+                IDamagable damagable = detectedHits[i].GetComponent<IDamagable>();
+                
+                if (damagable != null)
+                {
+                    damagable.TakeDamage(damage);
+                    isMeleeAttackReady = false;
+                    GameObject newAttackFx = ObjectPool.instance.GetObject(fx, attackPoint);
+
+                    ObjectPool.instance.ReturnObject(newAttackFx, 1);
+                    return;
+                }
+            }
+        }
+    }
+
+    public void EnableMeleeAttackCheck(bool enable) => isMeleeAttackReady = enable;
+
+
+    public virtual void BulletImpact( Vector3 force,Vector3 hitPoint,Rigidbody rb)
+    {
+        if (health.ShouldDie())
+            StartCoroutine(DeathImpactCourutine(force,hitPoint,rb));
     }
     private IEnumerator DeathImpactCourutine(Vector3 force, Vector3 hitPoint, Rigidbody rb)
     {
@@ -96,14 +158,18 @@ public class Enemy : MonoBehaviour
         rb.AddForceAtPosition(force, hitPoint, ForceMode.Impulse);
     }
 
-    public void FaceTarget(Vector3 target)
+    public void FaceTarget(Vector3 target, float turnSpeed = 0)
     {
         Quaternion targetRotation = Quaternion.LookRotation(target - transform.position);
 
         Vector3 currentEulerAngels = transform.rotation.eulerAngles;
 
+        if (turnSpeed == 0)
+            turnSpeed = this.turnSpeed;
 
-        float yRotation = Mathf.LerpAngle(currentEulerAngels.y, targetRotation.eulerAngles.y, turnSpeed * Time.deltaTime);
+
+        float yRotation = 
+            Mathf.LerpAngle(currentEulerAngels.y, targetRotation.eulerAngles.y, turnSpeed * Time.deltaTime);
 
         transform.rotation = Quaternion.Euler(currentEulerAngels.x, yRotation, currentEulerAngels.z);
     }

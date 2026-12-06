@@ -135,7 +135,8 @@ public class BattleState_Range : EnemyState
 
         if (Physics.Raycast(enemy.transform.position, directionToPlayer, out RaycastHit hit))
         {
-            return hit.transform.parent == enemy.player;
+            if (hit.transform.root == enemy.player.root)
+                return true;
         }
 
         return false;
@@ -166,6 +167,8 @@ public class BattleState_Range : EnemyState
     {
         if (firstTimeAttack)
         {
+            enemy.aggresionRange = enemy.advanceStoppingDistance + 2;
+
             firstTimeAttack = false;
             bulletsPerAttack = enemy.weaponData.GetBulletsPerAttack();
             weaponCooldown = enemy.weaponData.GetWeaponCooldown();

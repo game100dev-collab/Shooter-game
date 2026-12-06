@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -8,11 +9,13 @@ public enum GrenadePerk { Unavalible, CanThrowGrenade}
 public class Enemy_Range : Enemy
 {
     [Header("Enemy perks")]
+    public Enemy_RangeWeaponType weaponType;
     public CoverPerk coverPerk;
     public UnstoppablePerk unstoppablePerk;
     public GrenadePerk grenadePerk;
 
     [Header("Grenade perk")]
+    public int grenadeDamage;
     public GameObject grenadePrefab;
     public float impactPower;
     public float explosionTimer = .75f;
@@ -36,7 +39,6 @@ public class Enemy_Range : Enemy
 
     [Header("Weapon details")]
     public float attackDelay;
-    public Enemy_RangeWeaponType weaponType;
     public Enemy_RangeWeaponData weaponData;
 
     [Space]
@@ -99,13 +101,14 @@ public class Enemy_Range : Enemy
         stateMachine.currentState.Update();
     }
 
-    public override void GetHit()
+    public override void Die()
     {
-        base.GetHit();
+        base.Die();
 
-        if (healthPoints <= 0 && stateMachine.currentState != deadState)
+        if (stateMachine.currentState != deadState)
             stateMachine.ChangeState(deadState);
     }
+
 
     public bool CanThrowGrenade()
     {
@@ -131,21 +134,42 @@ public class Enemy_Range : Enemy
 
         if (stateMachine.currentState == deadState)
         {
-            newGrenadeScript.SetupGrenade(transform.position, 1,explosionTimer,impactPower);
+            newGrenadeScript.SetupGrenade(whatIsAlly, transform.position, 1,explosionTimer,impactPower, grenadeDamage);
             return;
         }
 
-        newGrenadeScript.SetupGrenade(player.transform.position, timeToTarget,explosionTimer,impactPower);
+        newGrenadeScript.SetupGrenade(whatIsAlly, player.transform.position, timeToTarget,explosionTimer,impactPower, grenadeDamage);
     }
 
     protected override void InitializePerk()
     {
+        if (weaponType == Enemy_RangeWeaponType.Random)
+        {
+            ChooseRandomWeaponType();
+        }
+
+
         if (IsUnstoppable())
         {
             advanceSpeed = 1;
             anim.SetFloat("AdvanceAnimIndex", 1); // 1 is a slow walk animation
         }
     }
+
+    private void ChooseRandomWeaponType()
+    {
+        List<Enemy_RangeWeaponType> validType = new List<Enemy_RangeWeaponType>();
+
+        foreach (Enemy_RangeWeaponType value in Enum.GetValues(typeof(Enemy_RangeWeaponType)))
+        {
+            if (value != Enemy_RangeWeaponType.Random && value != Enemy_RangeWeaponType.Rifle)
+                validType.Add(value);
+        }
+
+        int randomIndex = UnityEngine.Random.Range(0, validType.Count);
+        weaponType = validType[randomIndex];
+    }
+
 
     public override void EnterBattleMode()
     {
@@ -244,7 +268,7 @@ public class Enemy_Range : Enemy
         GameObject newBullet = ObjectPool.instance.GetObject(bulletPrefab,gunPoint);
         newBullet.transform.rotation = Quaternion.LookRotation(gunPoint.forward);
 
-        newBullet.GetComponent<Enemy_Bullet>().BulletSetup();
+        newBullet.GetComponent<Bullet>().BulletSetup(whatIsAlly, weaponData.bulletDamage);
 
         Rigidbody rbNewBullet = newBullet.GetComponent<Rigidbody>();
 
@@ -267,7 +291,7 @@ public class Enemy_Range : Enemy
 
         if (filteredData.Count > 0)
         {
-            int random = Random.Range(0, filteredData.Count);
+            int random = UnityEngine.Random.Range(0, filteredData.Count);
             weaponData = filteredData[random];
         }
         else
@@ -300,7 +324,7 @@ public class Enemy_Range : Enemy
 
         if (Physics.Raycast(myPosition, directionToPlayer, out RaycastHit hit, Mathf.Infinity, ~whatToIgnore))
         {
-            if (hit.transform == player)
+            if (hit.transform.root == player.root)
             {
                 UpdateAimPosition();
                 return true;
@@ -313,5 +337,14 @@ public class Enemy_Range : Enemy
     #endregion
 
     public bool IsUnstoppable() => unstoppablePerk == UnstoppablePerk.Unstoppable;
+
+    protected override void OnDrawGizmos()
+    {
+        base.OnDrawGizmos();
+
+        Gizmos.color = Color.black;
+        Gizmos.DrawWireSphere(transform.position, advanceStoppingDistance);
+    }
+
 
 }

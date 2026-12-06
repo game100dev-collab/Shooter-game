@@ -21,6 +21,8 @@ public class Weapon
 {
     public WeaponType weaponType;
 
+    public int bulletDamage;
+
     public ShootType shootType;
 
     public int bulletsPerShot { get; private set; }
@@ -65,6 +67,7 @@ public class Weapon
 
     public Weapon(Weapon_Data weaponData)
     {
+        bulletDamage = weaponData.bulletDamage;
         bulletsInMagazine = weaponData.bulletsInMagazine;
         magazineCapacity = weaponData.magazineCapacity;
         totalReserveAmmo = weaponData.totalReserveAmmo;
@@ -100,7 +103,7 @@ public class Weapon
 
         float randomizedValue = Random.Range(-currentSpread, currentSpread);
 
-        Quaternion spreadRotation = Quaternion.Euler(randomizedValue, randomizedValue, randomizedValue);
+        Quaternion spreadRotation = Quaternion.Euler(randomizedValue, randomizedValue / 2, randomizedValue);
 
         return spreadRotation * originalDirection;
     }

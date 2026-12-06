@@ -10,10 +10,17 @@ public class Player : MonoBehaviour
     public PlayerWeaponController weapon { get; private set;}
     public PlayerWeaponVesuals weaponVesuals { get; private set; }
     public PlayerInteraction interaction { get; private set; }
+    public Player_Health health { get; private set; }
+    public Ragdoll ragdoll { get; private set; }
+    public Animator anim { get; private set; }
 
     private void Awake()
     {
         controls = new PlayerControls();
+
+        anim = GetComponentInChildren<Animator>();
+        ragdoll = GetComponent<Ragdoll>();
+        health = GetComponent<Player_Health>();
         aim = GetComponent<PlayerAim>();
         movement = GetComponent<PlayerMovement>();
         weapon = GetComponent<PlayerWeaponController>();

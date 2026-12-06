@@ -3,10 +3,15 @@ using UnityEngine;
 public class Enemy_AnimationEvents : MonoBehaviour
 {
     private Enemy enemy;
+    private Enemy_Boss enemyBoss;
+    private Enemy_Melee enemyMelee;
+
 
     private void Awake()
     {
         enemy = GetComponentInParent<Enemy>();
+        enemyMelee = GetComponentInParent<Enemy_Melee>();
+        enemyBoss = GetComponentInParent<Enemy_Boss>();
     }
 
     public void AnimationTrigger() => enemy.AnimationTrigger();
@@ -24,5 +29,20 @@ public class Enemy_AnimationEvents : MonoBehaviour
     {
         enemy.visuals.EnableWeaponModel(true);
         enemy.visuals.EnableSeconoderyWeaponModel(false);
+    }
+
+    public void BossJumpImpact()
+    {   
+        enemyBoss?.JumpImpact();
+    }
+
+    public void BeginMeleeAttackCheak()
+    {
+        enemy?.EnableMeleeAttackCheck(true);
+    }
+
+    public void FinishMeleeAttackCheck()
+    {
+        enemy?.EnableMeleeAttackCheck(false);
     }
 }
