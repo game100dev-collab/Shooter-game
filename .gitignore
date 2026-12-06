@@ -9,6 +9,22 @@
 /[Ll]ogs/
 /[Uu]ser[Ss]ettings/
 
+# Image assets
+*.png
+*.jpg
+*.jpeg
+*.tif
+*.tiff
+*.tga
+*.psd
+*.psb
+*.bmp
+*.gif
+*.webp
+*.dds
+*.exr
+*.hdr
+
 # Asset meta data should only be ignored when the corresponding asset is also ignored
 !/[Aa]ssets/**/*.meta
 
